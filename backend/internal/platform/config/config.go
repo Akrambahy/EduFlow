@@ -1,4 +1,4 @@
-package config
+﻿package config
 
 import (
 	"errors"
@@ -17,6 +17,7 @@ type Config struct {
 	Port                   string
 	DatabaseURL            string
 	AllowedOrigins         []string
+	TrustedProxies         []string
 	JWTSecret              []byte
 	AccessTokenTTL         time.Duration
 	RefreshTokenTTL        time.Duration
@@ -38,6 +39,7 @@ func Load() (*Config, error) {
 		Port:           getEnv("PORT", "8080"),
 		DatabaseURL:    os.Getenv("DATABASE_URL"),
 		AllowedOrigins: splitList(getEnv("ALLOWED_ORIGINS", "http://localhost:5173")),
+		TrustedProxies: splitList(os.Getenv("TRUSTED_PROXIES")),
 		JWTSecret:      []byte(os.Getenv("JWT_SECRET")),
 		StorageDir:     getEnv("STORAGE_DIR", "./storage"),
 		GitHubToken:    os.Getenv("GITHUB_TOKEN"),
