@@ -7,10 +7,10 @@ import { ROLE_LABELS } from "../utils/constants.js";
 import { BrandMark } from "../components/common/index.js";
 
 export default function LoginPage() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, useDemo } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("student@eduflow.dev");
-  const [password, setPassword] = useState("demo");
+  const [email, setEmail] = useState(useDemo ? "student@eduflow.dev" : "");
+  const [password, setPassword] = useState(useDemo ? "demo" : "");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   if (isAuthenticated) return <Navigate to="/" replace />;
@@ -24,7 +24,7 @@ export default function LoginPage() {
       navigate("/");
     } catch (err) {
       setError(
-        err.message || "Sign in failed. Check your details and try again.",
+        err?.data?.message || err.message || "Sign in failed. Check your details and try again.",
       );
     } finally {
       setLoading(false);

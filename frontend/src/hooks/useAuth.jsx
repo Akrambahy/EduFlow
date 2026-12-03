@@ -4,70 +4,108 @@ import {
   useState,
   useCallback,
   useMemo,
+  useEffect,
 } from "react";
-import { ROLES } from "../utils/constants";
 import { demoUsers } from "../data/users";
+import api, { USE_DEMO } from "../services/api";
 
 const AuthContext = createContext(null);
 
-/**
- * AuthProvider wraps the app and provides authentication state.
- *
- * MOCK BEHAVIOUR (demo mode):
- *   When no backend is connected the provider uses demoUsers from
- *   src/data/users.js so every role can be tested in the browser.
- *   Replace the login/logout bodies with real API calls once the
- *   backend auth endpoints are confirmed.
- *
- * The backend is authoritative for authentication — this context
- * only stores client-side session state for UI routing.
- */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem("eduflow_user");
     return saved ? JSON.parse(saved) : null;
   });
   const [loading, setLoading] = useState(false);
+  const [booting, setBooting] = useState(!USE_DEMO && !!api.getToken());
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (USE_DEMO) return;
+    const token = api.getToken();
+    if (!token) {
+      setBooting(false);
+      return;
+    }
+    let active = true;
+    const timeout = setTimeout(() => {
+      if (!active) return;
+      api.clearSession();
+      setUser(null);
+      setBooting(false);
+      if (window.location.pathname !== "/login") window.location.assign("/login");
+    }, 5000);
+    (async () => {
+      try {
+        const me = await api.get("/auth/me");
+        if (!active) return;
+        setUser(me);
+        localStorage.setItem("eduflow_user", JSON.stringify(me));
+      } catch {
+        if (!active) return;
+        api.clearSession();
+        setUser(null);
+        if (window.location.pathname !== "/login") window.location.assign("/login");
+      } finally {
+        clearTimeout(timeout);
+        if (active) setBooting(false);
+      }
+    })();
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, []);
 
   const login = useCallback(async (email, password) => {
     setLoading(true);
     setError(null);
     try {
-      /* ── DEMO MODE ─────────────────────────────────────────────
-       * Matches email against demo users.  Replace with:
-       *   const data = await api.post('/auth/login', { email, password });
-       *   const user = data.user;
-       *   localStorage.setItem('eduflow_token', data.token);
-       * ──────────────────────────────────────────────────────── */
-      const found = demoUsers.find(
-        (u) => u.email.toLowerCase() === email.toLowerCase(),
-      );
-      if (!found) throw new Error("Invalid email or password");
+      if (USE_DEMO) {
+        const found = demoUsers.find(
+          (u) => u.email.toLowerCase() === email.toLowerCase(),
+        );
+        if (!found) throw new Error("Invalid email or password");
+        await new Promise((r) => setTimeout(r, 300));
+        localStorage.setItem("eduflow_user", JSON.stringify(found));
+        setUser(found);
+        return found;
+      }
 
-      // Simulate network delay
-      await new Promise((r) => setTimeout(r, 600));
-
-      localStorage.setItem("eduflow_user", JSON.stringify(found));
-      setUser(found);
-      return found;
+      const data = await api.post("/auth/login", { email, password });
+      api.setToken(data.token);
+      const profile = data.user || (await api.get("/auth/me"));
+      localStorage.setItem("eduflow_user", JSON.stringify(profile));
+      setUser(profile);
+      return profile;
     } catch (err) {
-      setError(err.message);
+      const msg = err?.data?.message || err?.message || "Sign in failed";
+      setError(msg);
       throw err;
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem("eduflow_user");
-    localStorage.removeItem("eduflow_token");
-    setUser(null);
+  const logout = useCallback(async () => {
+    if (USE_DEMO) {
+      api.clearSession();
+      setUser(null);
+      return;
+    }
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // ignore; local session is still cleared
+    } finally {
+      api.clearSession();
+      setUser(null);
+    }
   }, []);
 
   const switchRole = useCallback(
     (role) => {
-      if (!user) return;
+      if (!USE_DEMO || !user) return;
       const target = demoUsers.find((u) => u.role === role);
       if (target) {
         localStorage.setItem("eduflow_user", JSON.stringify(target));
@@ -81,13 +119,15 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       loading,
+      booting,
       error,
       isAuthenticated: !!user,
+      useDemo: USE_DEMO,
       login,
       logout,
       switchRole,
     }),
-    [user, loading, error, login, logout, switchRole],
+    [user, loading, booting, error, login, logout, switchRole],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -28,6 +28,7 @@ import { useAuth } from "../hooks/useAuth.jsx";
 import { demoAssignments, demoNotifications } from "../data/assessments.js";
 import { demoCourses } from "../data/courses.js";
 import { demoSessions } from "../data/sessions.js";
+import api from "../services/api.js";
 import { PRODUCT_NAME, ROLE_LABELS, ROLES } from "../utils/constants.js";
 import {
   Avatar,
@@ -89,17 +90,32 @@ const navItems = [
 ];
 
 export default function AppShell() {
-  const { user, logout, switchRole } = useAuth();
+  const { user, logout, switchRole, useDemo, booting } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [roleOpen, setRoleOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
-  const [notifications, setNotifications] = useState(demoNotifications);
+  const [notifications, setNotifications] = useState(useDemo ? demoNotifications : []);
   const searchInputRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (useDemo || !user) return;
+    let active = true;
+    api.get("/notifications?limit=20")
+      .then((data) => {
+        if (active) setNotifications(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (active) setNotifications([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [useDemo, user]);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -165,6 +181,7 @@ export default function AppShell() {
   const groups = [...new Set(visibleItems.map((item) => item.group))];
   const unread = notifications.filter((item) => !item.read).length;
 
+  if (booting) return null;
   if (!user) return <Navigate to="/login" replace />;
   return (
     <div className="app-frame">
@@ -399,6 +416,7 @@ export default function AppShell() {
                     setRoleOpen(false);
                   }}
                   onLogout={logout}
+                  demoMode={useDemo}
                 />
               )}
             </div>
