@@ -1,4 +1,4 @@
-package server
+﻿package server
 
 import (
 	"context"
@@ -35,8 +35,8 @@ type Options struct {
 
 func New(cfg *config.Config, db *pgxpool.Pool) *gin.Engine {
 	return NewWithOptions(cfg, db, Options{
-		LoginLimit:   httpx.NewRateLimiter(12*time.Second, 5).Middleware(),
-		RefreshLimit: httpx.NewRateLimiter(6*time.Second, 10).Middleware(),
+		LoginLimit:   httpx.NewRateLimiter(time.Second, 20).Middleware(),
+		RefreshLimit: httpx.NewRateLimiter(500*time.Millisecond, 30).Middleware(),
 	})
 }
 
@@ -46,7 +46,11 @@ func NewWithOptions(cfg *config.Config, db *pgxpool.Pool, opts Options) *gin.Eng
 	}
 
 	r := gin.New()
-	_ = r.SetTrustedProxies(nil)
+	if len(cfg.TrustedProxies) > 0 {
+		_ = r.SetTrustedProxies(cfg.TrustedProxies)
+	} else {
+		_ = r.SetTrustedProxies(nil)
+	}
 	r.Use(httpx.RequestID())
 	if gin.Mode() != gin.TestMode {
 		r.Use(httpx.Logger())
@@ -126,7 +130,7 @@ func NewWithOptions(cfg *config.Config, db *pgxpool.Pool, opts Options) *gin.Eng
 		dashboard.Register(api, identitySvc.RequireAuth(), dashboard.NewService(db, performanceSvc, cfg.Timezone))
 		verifyLimit := opts.VerifyLimit
 		if verifyLimit == nil {
-			verifyLimit = httpx.NewRateLimiter(time.Second, 30).Middleware()
+			verifyLimit = httpx.NewRateLimiter(200*time.Millisecond, 60).Middleware()
 		}
 		certificates.NewHandler(certificates.NewService(db, learningSvc, performanceSvc, cfg.Timezone)).Register(api, identitySvc.RequireAuth(), verifyLimit)
 	}
