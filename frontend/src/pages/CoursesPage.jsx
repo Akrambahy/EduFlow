@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { Play, Search } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.jsx";
-import { demoCourses, demoEnrollments } from "../data/courses.js";
+import { getCourseCatalog } from "../services/courseService.js";
 import { ROLES } from "../utils/constants.js";
 import {
   CourseGlyph,
@@ -14,10 +14,34 @@ import {
 export default function CoursesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [catalogResult, setCatalogResult] = useState({ key: null });
+  const [retryCount, setRetryCount] = useState(0);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All courses");
 
-  const courses = demoCourses.filter(
+  const requestKey = retryCount;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getCourseCatalog()
+      .then((data) => {
+        if (!cancelled) setCatalogResult({ key: requestKey, data });
+      })
+      .catch((err) => {
+        if (!cancelled) setCatalogResult({ key: requestKey, error: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [requestKey]);
+
+  const loading = catalogResult.key !== requestKey;
+  const error = loading ? "" : catalogResult.error;
+  const catalog = loading ? null : catalogResult.data;
+  const enrollments = catalog?.enrollments || [];
+  const courses = (catalog?.courses || []).filter(
     (course) =>
       user.role !== ROLES.STUDENT || user.enrolledCourses?.includes(course.id),
   );
@@ -26,7 +50,7 @@ export default function CoursesPage() {
     const matchesQuery = `${course.title} ${course.category}`
       .toLowerCase()
       .includes(query.toLowerCase());
-    const enrollment = demoEnrollments.find((e) => e.courseId === course.id);
+    const enrollment = enrollments.find((e) => e.courseId === course.id);
     const progress = enrollment?.progress || 0;
 
     if (!matchesQuery) return false;
@@ -35,6 +59,28 @@ export default function CoursesPage() {
     if (filter === "Completed") return progress === 100;
     return true;
   });
+
+  if (loading) {
+    return <p role="status">Loading courses…</p>;
+  }
+
+  if (error) {
+    return (
+      <EmptyState
+        title="Courses could not be loaded"
+        text={error}
+        action={
+          <button
+            type="button"
+            className="button button-outline button-sm"
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            Retry
+          </button>
+        }
+      />
+    );
+  }
 
   return (
     <>
@@ -71,8 +117,7 @@ export default function CoursesPage() {
         <div className="catalog-grid">
           {visible.map((course, index) => {
             const progress =
-              demoEnrollments.find((e) => e.courseId === course.id)?.progress ||
-              0;
+              enrollments.find((e) => e.courseId === course.id)?.progress || 0;
             return (
               <motion.article
                 className="catalog-card"

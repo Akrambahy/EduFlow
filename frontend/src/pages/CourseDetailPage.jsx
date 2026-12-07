@@ -12,8 +12,12 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.jsx";
-import { demoCourses, demoEnrollments, demoModules } from "../data/courses.js";
-import { CourseGlyph, SectionHeading } from "../components/common/index.js";
+import { getCourseDetail } from "../services/courseService.js";
+import {
+  CourseGlyph,
+  EmptyState,
+  SectionHeading,
+} from "../components/common/index.js";
 
 function buildFallbackModules(course) {
   return [
@@ -56,31 +60,73 @@ export default function CourseDetailPage() {
   const { courseId } = useParams();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const course =
-    demoCourses.find((item) => item.id === courseId) || demoCourses[0];
-  const initialModules = demoModules[course.id] || buildFallbackModules(course);
-
-  const [modules, setModules] = useState(initialModules);
+  const [loadResult, setLoadResult] = useState({ key: null });
+  const [course, setCourse] = useState(null);
+  const [modules, setModules] = useState([]);
+  const [enrollment, setEnrollment] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [activeLessonId, setActiveLessonId] = useState(null);
 
-  useEffect(() => {
-    const fresh = demoModules[course.id] || buildFallbackModules(course);
-    setModules(fresh);
-    if (searchParams.get("resume") === "1") {
-      const flat = fresh.flatMap((m) => m.lessons);
-      const next =
-        flat.find((l) => l.status === "in_progress") ||
-        flat.find((l) => l.status !== "completed") ||
-        flat[0];
-      setActiveLessonId(next?.id || null);
-    } else {
-      setActiveLessonId(null);
-    }
-  }, [course.id, searchParams]);
+  const resume = searchParams.get("resume") === "1";
+  const requestKey = `${courseId}:${user.id}:${resume}:${retryCount}`;
 
-  const enrollment = demoEnrollments.find(
-    (item) => item.courseId === course.id && item.studentId === user.id,
-  );
+  useEffect(() => {
+    let cancelled = false;
+
+    getCourseDetail(courseId, user.id)
+      .then((data) => {
+        if (cancelled) return;
+        const fresh = data.modules || buildFallbackModules(data.course);
+        setCourse(data.course);
+        setModules(fresh);
+        setEnrollment(data.enrollment);
+
+        if (resume) {
+          const flat = fresh.flatMap((module) => module.lessons);
+          const next =
+            flat.find((lesson) => lesson.status === "in_progress") ||
+            flat.find((lesson) => lesson.status !== "completed") ||
+            flat[0];
+          setActiveLessonId(next?.id || null);
+        } else {
+          setActiveLessonId(null);
+        }
+        setLoadResult({ key: requestKey });
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadResult({ key: requestKey, error: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, user.id, resume, retryCount, requestKey]);
+
+  const loading = loadResult.key !== requestKey;
+  const error = loading ? "" : loadResult.error;
+
+  if (loading) {
+    return <p role="status">Loading course…</p>;
+  }
+
+  if (error) {
+    return (
+      <EmptyState
+        title="Course could not be loaded"
+        text={error}
+        action={
+          <button
+            type="button"
+            className="button button-outline button-sm"
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            Retry
+          </button>
+        }
+      />
+    );
+  }
+
   const lessons = modules.flatMap((module) => module.lessons);
   const completedCount = lessons.filter((l) => l.status === "completed").length;
   const progress = lessons.length

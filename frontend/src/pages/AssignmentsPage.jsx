@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -7,19 +7,14 @@ import {
   Send,
   X,
 } from "lucide-react";
-import { demoCourses } from "../data/courses.js";
-import {
-  demoAssignments,
-  demoQuizQuestions,
-  demoQuizzes,
-  demoSubmissions,
-} from "../data/assessments.js";
+import { getCourseCatalog } from "../services/courseService.js";
+import { getAssignmentData } from "../services/assignmentService.js";
 import { prettyDate } from "../utils/formatters.js";
 import { PageIntro, StatusPill } from "../components/common/index.js";
 
 export default function AssignmentsPage() {
   const [tab, setTab] = useState("All work");
-  const [submissions, setSubmissions] = useState(demoSubmissions);
+  const [submissions, setSubmissions] = useState(null);
   const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [repoUrl, setRepoUrl] = useState("");
   const [notes, setNotes] = useState("");
@@ -28,14 +23,61 @@ export default function AssignmentsPage() {
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const [loadResult, setLoadResult] = useState({
+    requestKey: null,
+    status: "loading",
+    data: null,
+    error: null,
+  });
 
-  const rows = demoAssignments.map((assignment) => ({
-    ...assignment,
-    course: demoCourses.find((course) => course.id === assignment.courseId),
-    submission: submissions.find(
-      (submission) => submission.assignmentId === assignment.id,
-    ),
-  }));
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.all([getAssignmentData(), getCourseCatalog()]).then(
+      ([assignmentData, courseCatalog]) => {
+        if (!cancelled) {
+          setSubmissions((current) => current ?? assignmentData.submissions);
+          setLoadResult({
+            requestKey: retryCount,
+            status: "success",
+            data: { assignmentData, courses: courseCatalog.courses },
+            error: null,
+          });
+        }
+      },
+      (error) => {
+        if (!cancelled) {
+          setLoadResult({
+            requestKey: retryCount,
+            status: "error",
+            data: null,
+            error,
+          });
+        }
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [retryCount]);
+
+  const currentLoad = loadResult.requestKey === retryCount ? loadResult : null;
+  const assignmentData = currentLoad?.data?.assignmentData;
+  const courses = currentLoad?.data?.courses;
+  const quizzes = assignmentData?.quizzes;
+  const quizQuestions = assignmentData?.quizQuestions;
+  const quiz = quizzes?.[0];
+  const rows = assignmentData
+    ? assignmentData.assignments.map((assignment) => ({
+        ...assignment,
+        course: courses.find((course) => course.id === assignment.courseId),
+        submission: submissions?.find(
+          (submission) => submission.assignmentId === assignment.id,
+        ),
+      }))
+    : [];
 
   const filtered = rows.filter(
     (item) =>
@@ -71,7 +113,7 @@ export default function AssignmentsPage() {
   }
 
   function handleGradeQuiz() {
-    const questions = demoQuizQuestions.qz_001 || [];
+    const questions = quizQuestions?.qz_001 || [];
     const correct = questions.reduce(
       (acc, q, idx) => (quizAnswers[idx] === q.correctIndex ? acc + 1 : acc),
       0,
@@ -100,6 +142,22 @@ export default function AssignmentsPage() {
           </button>
         </div>
       )}
+      {!currentLoad || currentLoad.status === "loading" ? (
+        <p role="status">Loading assignments…</p>
+      ) : currentLoad.status === "error" ? (
+        <div role="alert">
+          <p>
+            {currentLoad.error?.message || "Unable to load assignments."}
+          </p>
+          <button
+            type="button"
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
+        <>
       <div className="toolbar">
         <div className="filter-tabs">
           {["All work", "To do", "Submitted"].map((name) => (
@@ -167,11 +225,10 @@ export default function AssignmentsPage() {
         </div>
         <div>
           <span className="eyebrow">QUICK CHECK · TIMED ASSESSMENT</span>
-          <h3>{demoQuizzes[0].title}</h3>
+          <h3>{quiz.title}</h3>
           <p>
-            {demoQuizzes[0].totalQuestions} questions ·{" "}
-            {demoQuizzes[0].timeLimit} minutes · Due{" "}
-            {prettyDate(demoQuizzes[0].dueDate)}
+            {quiz.totalQuestions} questions · {quiz.timeLimit} minutes · Due{" "}
+            {prettyDate(quiz.dueDate)}
           </p>
         </div>
         <button
@@ -279,7 +336,7 @@ export default function AssignmentsPage() {
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card">
             <div className="modal-header">
-              <h3>{demoQuizzes[0].title}</h3>
+              <h3>{quiz.title}</h3>
               <button
                 type="button"
                 className="icon-button"
@@ -305,7 +362,7 @@ export default function AssignmentsPage() {
                   </p>
                 </div>
               ) : (
-                (demoQuizQuestions.qz_001 || []).map((q, qIdx) => (
+                (quizQuestions.qz_001 || []).map((q, qIdx) => (
                   <div key={q.id} className="flex flex-col gap-2">
                     <strong className="text-[13px] text-ink">
                       {qIdx + 1}. {q.text}
@@ -353,6 +410,8 @@ export default function AssignmentsPage() {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </>
   );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import {
   ArrowRight,
@@ -10,28 +10,68 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.jsx";
-import { demoCourses } from "../data/courses.js";
-import { demoSessions } from "../data/sessions.js";
+import { getCourseCatalog } from "../services/courseService.js";
+import { getSessions } from "../services/sessionService.js";
 import { ROLES } from "../utils/constants.js";
 import { Avatar, PageIntro } from "../components/common/index.js";
 
 export default function SchedulePage() {
   const { user } = useAuth();
   const [selected, setSelected] = useState("Upcoming");
-  const [sessions, setSessions] = useState(demoSessions);
+  const [loadResult, setLoadResult] = useState({ key: null });
+  const [retryCount, setRetryCount] = useState(0);
+  const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [reminderSaved, setReminderSaved] = useState(false);
 
   const [newTitle, setNewTitle] = useState("");
-  const [newDate, setNewDate] = useState("2026-11-12");
+  const [newDate, setNewDate] = useState("2026-12-12");
   const [newLocation, setNewLocation] = useState("Room 301");
+
+  const requestKey = retryCount;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.all([getCourseCatalog(), getSessions()])
+      .then(([catalog, loadedSessions]) => {
+        if (cancelled) return;
+        setSessions((current) => {
+          const currentIds = new Set(current.map((session) => session.id));
+          return [
+            ...current,
+            ...loadedSessions.filter((session) => !currentIds.has(session.id)),
+          ];
+        });
+        setLoadResult({ key: requestKey, courses: catalog.courses });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadResult({ key: requestKey, error: err.message });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [requestKey]);
+
+  const loading = loadResult.key !== requestKey;
+  const error = loading ? "" : loadResult.error;
+  const courses = loading ? [] : loadResult.courses || [];
 
   const items = sessions.filter((session) =>
     selected === "Upcoming"
       ? session.status === "upcoming"
       : session.status === "completed",
   );
+  const monthLabel = items[0]?.date
+    ? new Intl.DateTimeFormat("en", {
+        month: "long",
+        year: "numeric",
+      }).format(new Date(`${items[0].date}T12:00:00`))
+    : "No scheduled sessions";
 
   function handleCreateSession(e) {
     e.preventDefault();
@@ -85,12 +125,25 @@ export default function SchedulePage() {
           ))}
         </div>
         <div className="month-label">
-          <CalendarDays size={15} /> NOVEMBER 2026
+          <CalendarDays size={15} /> {monthLabel.toUpperCase()}
         </div>
       </div>
       <div className="schedule-list">
+        {loading && <p role="status">Loading schedule…</p>}
+        {!loading && error && (
+          <div role="alert">
+            <p>{error}</p>
+            <button
+              type="button"
+              className="button button-outline button-sm"
+              onClick={() => setRetryCount((count) => count + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {items.map((session, index) => {
-          const course = demoCourses.find(
+          const course = courses.find(
             (item) => item.id === session.courseId,
           );
           return (

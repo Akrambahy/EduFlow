@@ -1,13 +1,43 @@
 import { TrendingUp } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../hooks/useAuth.jsx";
-import { demoAttendanceSummary } from "../data/sessions.js";
-import { demoGrades } from "../data/assessments.js";
 import { PageIntro, SectionHeading } from "../components/common/index.js";
+import { getPerformance } from "../services/performanceService.js";
 
 export default function PerformancePage() {
   const { user } = useAuth();
-  const record = demoGrades[user.id] || demoGrades.usr_student_01;
-  const rows = record.courses;
+  const [retryCount, setRetryCount] = useState(0);
+  const requestKey = `${user.id}:${retryCount}`;
+  const [result, setResult] = useState({
+    requestKey: null,
+    status: "loading",
+    data: null,
+    error: null,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getPerformance(user.id).then(
+      (data) => {
+        if (!cancelled) {
+          setResult({ requestKey, status: "success", data, error: null });
+        }
+      },
+      (error) => {
+        if (!cancelled) {
+          setResult({ requestKey, status: "error", data: null, error });
+        }
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [requestKey, user.id]);
+
+  const currentResult = result.requestKey === requestKey ? result : null;
+
   return (
     <>
       <PageIntro
@@ -15,6 +45,28 @@ export default function PerformancePage() {
         title="Performance"
         subtitle="A thoughtful view of progress, attendance, and feedback."
       />
+      {!currentResult || currentResult.status === "loading" ? (
+        <p role="status">Loading performance…</p>
+      ) : currentResult.status === "error" ? (
+        <div role="alert">
+          <p>{currentResult.error?.message || "Unable to load performance."}</p>
+          <button type="button" onClick={() => setRetryCount((count) => count + 1)}>
+            Retry
+          </button>
+        </div>
+      ) : (
+        <PerformanceContent data={currentResult.data} />
+      )}
+    </>
+  );
+}
+
+function PerformanceContent({ data }) {
+  const { record, attendanceSummary } = data;
+  const rows = record.courses;
+
+  return (
+    <>
       <section className="performance-hero">
         <div>
           <span className="eyebrow light">CURRENT STANDING</span>
@@ -80,7 +132,7 @@ export default function PerformancePage() {
           <SectionHeading title="Showing up matters" />
           <div className="attendance-ring">
             <div>
-              <strong>{demoAttendanceSummary.usr_student_01.rate}%</strong>
+              <strong>{attendanceSummary.rate}%</strong>
               <small>attendance</small>
             </div>
           </div>
