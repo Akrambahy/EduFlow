@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import {
@@ -15,8 +15,8 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.jsx";
-import { demoCourses, demoEnrollments } from "../data/courses.js";
-import { demoSessions } from "../data/sessions.js";
+import { getCourseCatalog } from "../services/courseService.js";
+import { getSessions } from "../services/sessionService.js";
 import { ROLES } from "../utils/constants.js";
 import {
   Avatar,
@@ -39,19 +39,48 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const role = user.role;
   const isStudent = role === ROLES.STUDENT;
+  const [loadResult, setLoadResult] = useState({ key: null });
+  const [retryCount, setRetryCount] = useState(0);
   const [progressFilter, setProgressFilter] = useState("All");
   const [completedTasks, setCompletedTasks] = useState({
     task_feedback: true,
   });
 
-  const allUserCourses = demoCourses.filter((course) =>
+  const requestKey = retryCount;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.all([getCourseCatalog(), getSessions()])
+      .then(([catalog, sessions]) => {
+        if (!cancelled) {
+          setLoadResult({ key: requestKey, data: { catalog, sessions } });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadResult({ key: requestKey, error: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [requestKey]);
+
+  const loading = loadResult.key !== requestKey;
+  const error = loading ? "" : loadResult.error;
+  const dashboardData = loading ? null : loadResult.data;
+  const courses = dashboardData?.catalog.courses || [];
+  const enrollments = dashboardData?.catalog.enrollments || [];
+  const sessions = dashboardData?.sessions || [];
+
+  const allUserCourses = courses.filter((course) =>
     isStudent
       ? user.enrolledCourses?.includes(course.id)
       : course.status === "published",
   );
 
   const enrichedCourses = allUserCourses.map((course, index) => {
-    const enrollment = demoEnrollments.find(
+    const enrollment = enrollments.find(
       (item) => item.studentId === user.id && item.courseId === course.id,
     );
     const progress = enrollment?.progress ?? [68, 42, 81, 15][index % 4];
@@ -151,12 +180,31 @@ export default function DashboardPage() {
       ? "Review pending submissions and prepare for today’s workshop."
       : "Monitor cohort progress, attendance, and active learning tracks.";
 
-  const nextSession = demoSessions.find(
+  const nextSession = sessions.find(
     (session) => session.status === "upcoming",
   );
 
   function toggleTask(id) {
     setCompletedTasks((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  if (loading) {
+    return <p role="status">Loading dashboard…</p>;
+  }
+
+  if (error) {
+    return (
+      <div role="alert">
+        <p>{error}</p>
+        <button
+          type="button"
+          className="button button-outline button-sm"
+          onClick={() => setRetryCount((count) => count + 1)}
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (

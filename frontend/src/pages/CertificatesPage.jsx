@@ -1,16 +1,39 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { ArrowUpRight, Award, Printer, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.jsx";
-import { demoCertificates } from "../data/assessments.js";
+import { getCertificates } from "../services/certificateService.js";
 import { ROLES } from "../utils/constants.js";
 import { prettyDate } from "../utils/formatters.js";
 import { EmptyState, PageIntro } from "../components/common/index.js";
 
 export default function CertificatesPage() {
   const { user } = useAuth();
+  const [loadResult, setLoadResult] = useState({ key: null });
+  const [retryCount, setRetryCount] = useState(0);
   const [previewCert, setPreviewCert] = useState(null);
-  const items = demoCertificates.filter(
+  const requestKey = retryCount;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getCertificates()
+      .then((certificates) => {
+        if (!cancelled) setLoadResult({ key: requestKey, certificates });
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadResult({ key: requestKey, error: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [requestKey]);
+
+  const loading = loadResult.key !== requestKey;
+  const error = loading ? "" : loadResult.error;
+  const certificates = loading ? [] : loadResult.certificates || [];
+  const items = certificates.filter(
     (item) => user.role === ROLES.ADMIN || item.studentId === user.id,
   );
   return (
@@ -21,6 +44,19 @@ export default function CertificatesPage() {
         subtitle="Official completion records with public verification codes."
       />
       <div className="certificate-list">
+        {loading && <p role="status">Loading certificates…</p>}
+        {!loading && error && (
+          <div role="alert">
+            <p>{error}</p>
+            <button
+              type="button"
+              className="button button-outline button-sm"
+              onClick={() => setRetryCount((count) => count + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {items.map((item) => (
           <article className="certificate-card" key={item.id}>
             <div className="certificate-cover">
@@ -72,7 +108,7 @@ export default function CertificatesPage() {
           </article>
         ))}
       </div>
-      {items.length === 0 && (
+      {!loading && !error && items.length === 0 && (
         <EmptyState
           title="No certificates issued yet"
           text="Complete all required modules and assessments in a course to earn your verified certificate."

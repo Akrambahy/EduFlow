@@ -1,7 +1,11 @@
 /**
- * Centralized API client for EduFlow.
- * Base URL defaults to /api/v1 (Vite proxy forwards /api to backend).
- * Set VITE_USE_DEMO=true to run fully on local demo data.
+ * API transport and authentication client for EduFlow.
+ *
+ * Base URL is configured via VITE_API_BASE_URL and defaults to /api/v1.
+ * Authentication demo behavior is controlled by VITE_USE_DEMO.
+ *
+ * Feature services select local mock implementations separately through
+ * VITE_USE_MOCKS; that switch does not replace this authentication transport.
  */
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api/v1";

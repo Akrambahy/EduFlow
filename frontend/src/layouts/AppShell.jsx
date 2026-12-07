@@ -25,10 +25,10 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.jsx";
-import { demoAssignments, demoNotifications } from "../data/assessments.js";
-import { demoCourses } from "../data/courses.js";
-import { demoSessions } from "../data/sessions.js";
-import api from "../services/api.js";
+import { getAssignmentData } from "../services/assignmentService.js";
+import { getCourseCatalog } from "../services/courseService.js";
+import { getNotifications } from "../services/notificationService.js";
+import { getSessions } from "../services/sessionService.js";
 import { PRODUCT_NAME, ROLE_LABELS, ROLES } from "../utils/constants.js";
 import {
   Avatar,
@@ -89,6 +89,18 @@ const navItems = [
   },
 ];
 
+const initialSearchStatuses = {
+  courses: "loading",
+  assignments: "loading",
+  sessions: "loading",
+};
+
+const searchSourceLabels = {
+  courses: "Courses",
+  assignments: "Assignments",
+  sessions: "Sessions",
+};
+
 export default function AppShell() {
   const { user, logout, switchRole, useDemo, booting } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -97,25 +109,99 @@ export default function AppShell() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
-  const [notifications, setNotifications] = useState(useDemo ? demoNotifications : []);
+  const [searchData, setSearchData] = useState({
+    courses: null,
+    assignments: null,
+    sessions: null,
+  });
+  const [searchStatuses, setSearchStatuses] = useState(initialSearchStatuses);
+  const [searchErrors, setSearchErrors] = useState({});
+  const [searchRetryCount, setSearchRetryCount] = useState(0);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationLoad, setNotificationLoad] = useState({
+    status: "loading",
+    error: null,
+  });
+  const [notificationRetryCount, setNotificationRetryCount] = useState(0);
   const searchInputRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const isSignedIn = Boolean(user);
 
   useEffect(() => {
-    if (useDemo || !user) return;
-    let active = true;
-    api.get("/notifications?limit=20")
-      .then((data) => {
-        if (active) setNotifications(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {
-        if (active) setNotifications([]);
-      });
+    if (booting || !isSignedIn) return undefined;
+
+    let cancelled = false;
+
+    function loadSource(key, request, selectData) {
+      request().then(
+        (data) => {
+          if (!cancelled) {
+            setSearchData((current) => ({
+              ...current,
+              [key]: selectData(data),
+            }));
+            setSearchStatuses((current) => ({ ...current, [key]: "success" }));
+            setSearchErrors((current) => ({ ...current, [key]: null }));
+          }
+        },
+        (error) => {
+          if (!cancelled) {
+            setSearchStatuses((current) => ({ ...current, [key]: "error" }));
+            setSearchErrors((current) => ({ ...current, [key]: error }));
+          }
+        },
+      );
+    }
+
+    loadSource("courses", getCourseCatalog, (data) => data.courses);
+    loadSource("assignments", getAssignmentData, (data) => data.assignments);
+    loadSource("sessions", getSessions, (data) => data);
+
     return () => {
-      active = false;
+      cancelled = true;
     };
-  }, [useDemo, user]);
+  }, [booting, isSignedIn, searchRetryCount]);
+
+  useEffect(() => {
+    if (booting) return undefined;
+    if (!isSignedIn) {
+      setNotifications([]);
+      setNotificationLoad({ status: "success", error: null });
+      return undefined;
+    }
+
+    let cancelled = false;
+    setNotificationLoad({ status: "loading", error: null });
+
+    getNotifications().then(
+      (loadedNotifications) => {
+        if (!cancelled) {
+          setNotifications((currentNotifications) => {
+            const locallyReadIds = new Set(
+              currentNotifications
+                .filter((item) => item.read)
+                .map((item) => item.id),
+            );
+
+            return loadedNotifications.map((item) =>
+              locallyReadIds.has(item.id) ? { ...item, read: true } : item,
+            );
+          });
+          setNotificationLoad({ status: "success", error: null });
+        }
+      },
+      (error) => {
+        if (!cancelled) {
+          setNotificationLoad({ status: "error", error });
+        }
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [booting, isSignedIn, notificationRetryCount]);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -137,7 +223,7 @@ export default function AppShell() {
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    const courseMatches = demoCourses
+    const courseMatches = (searchData.courses || [])
       .filter((c) => `${c.title} ${c.category}`.toLowerCase().includes(q))
       .map((c) => ({
         id: c.id,
@@ -146,7 +232,7 @@ export default function AppShell() {
         tag: "Course",
         to: `/courses/${c.id}`,
       }));
-    const assignmentMatches = demoAssignments
+    const assignmentMatches = (searchData.assignments || [])
       .filter((a) => `${a.title} ${a.description}`.toLowerCase().includes(q))
       .map((a) => ({
         id: a.id,
@@ -155,7 +241,7 @@ export default function AppShell() {
         tag: "Work",
         to: "/assignments",
       }));
-    const sessionMatches = demoSessions
+    const sessionMatches = (searchData.sessions || [])
       .filter((s) => `${s.title} ${s.location}`.toLowerCase().includes(q))
       .map((s) => ({
         id: s.id,
@@ -168,7 +254,7 @@ export default function AppShell() {
       0,
       6,
     );
-  }, [searchQuery]);
+  }, [searchData, searchQuery]);
 
   const pageTitle =
     navItems.find((item) => item.to === location.pathname)?.label ||
@@ -180,6 +266,23 @@ export default function AppShell() {
   );
   const groups = [...new Set(visibleItems.map((item) => item.group))];
   const unread = notifications.filter((item) => !item.read).length;
+  const searchLoading = Object.values(searchStatuses).some(
+    (status) => status === "loading",
+  );
+  const failedSearchSources = Object.entries(searchStatuses)
+    .filter(([, status]) => status === "error")
+    .map(([source]) => searchSourceLabels[source]);
+
+  function retrySearch() {
+    setSearchStatuses(initialSearchStatuses);
+    setSearchErrors({});
+    setSearchRetryCount((count) => count + 1);
+  }
+
+  function retryNotifications() {
+    setNotificationLoad({ status: "loading", error: null });
+    setNotificationRetryCount((count) => count + 1);
+  }
 
   if (booting) return null;
   if (!user) return <Navigate to="/login" replace />;
@@ -341,6 +444,28 @@ export default function AppShell() {
               </label>
               {searchFocused && searchQuery.trim().length > 0 && (
                 <div className="search-results-popover">
+                  {searchLoading && (
+                    <div className="px-3 py-2.5 text-[12px] text-muted" role="status">
+                      Loading search data…
+                    </div>
+                  )}
+                  {failedSearchSources.length > 0 && (
+                    <div className="px-3 py-2.5 text-[12px] text-muted" role="alert">
+                      <p>
+                        Couldn’t load {failedSearchSources.join(", ")}. Results may be incomplete.
+                      </p>
+                      {failedSearchSources.map((source) => (
+                        <p key={source}>{searchErrors[source.toLowerCase()]?.message}</p>
+                      ))}
+                      <button
+                        type="button"
+                        className="button button-outline button-sm"
+                        onClick={retrySearch}
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
                   {searchResults.length > 0 ? (
                     searchResults.map((res) => (
                       <button
@@ -360,11 +485,11 @@ export default function AppShell() {
                         <span className="search-result-tag">{res.tag}</span>
                       </button>
                     ))
-                  ) : (
+                  ) : !searchLoading && failedSearchSources.length === 0 ? (
                     <div className="px-3 py-2.5 text-[12px] text-muted">
                       No matching courses, assignments, or sessions.
                     </div>
-                  )}
+                  ) : null}
                 </div>
               )}
             </div>
@@ -384,6 +509,9 @@ export default function AppShell() {
               {noticeOpen && (
                 <NotificationPopover
                   notifications={notifications}
+                  status={notificationLoad.status}
+                  error={notificationLoad.error}
+                  onRetry={retryNotifications}
                   onMarkAllRead={() =>
                     setNotifications((prev) =>
                       prev.map((item) => ({ ...item, read: true })),

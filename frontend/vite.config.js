@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
+        // VITE_API_BASE_URL is the frontend request path (for example,
+        // /api/v1). The proxy target is the backend origin; paths pass through unchanged.
         '/api': {
           target: backendTarget,
           changeOrigin: true,

@@ -14,6 +14,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem("eduflow_user");
+    if (!USE_DEMO && !api.getToken()) return null;
     return saved ? JSON.parse(saved) : null;
   });
   const [loading, setLoading] = useState(false);
@@ -24,6 +25,7 @@ export function AuthProvider({ children }) {
     if (USE_DEMO) return;
     const token = api.getToken();
     if (!token) {
+      api.clearSession();
       setBooting(false);
       return;
     }
