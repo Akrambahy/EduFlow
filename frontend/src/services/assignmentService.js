@@ -19,10 +19,6 @@ export async function getAssignmentData() {
     getAll("/quizzes?limit=100").catch(() => []),
   ]);
 
-  if (!assignments.length && !quizzes.length) {
-    return mockAssignmentService.getAssignmentData();
-  }
-
   return {
     assignments,
     submissions,
