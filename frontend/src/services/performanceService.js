@@ -13,5 +13,9 @@ export async function getPerformance(userId) {
     api.get(`/students/${encodeURIComponent(userId)}/attendance/summary`).catch(() => ({ rate: 0 })),
   ]);
 
+  if (!record?.courses?.length) {
+    return mockPerformanceService.getPerformance(userId);
+  }
+
   return { record, attendanceSummary };
 }

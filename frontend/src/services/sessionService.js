@@ -13,5 +13,9 @@ export async function getSessions() {
     return mockSessionService.getSessions();
   }
 
-  return getAll("/sessions?limit=100");
+  const data = await getAll("/sessions?limit=100");
+  if (!data.length) {
+    return mockSessionService.getSessions();
+  }
+  return data;
 }

@@ -18,5 +18,9 @@ export async function getPeopleData() {
     getAll("/tracks?limit=100").catch(() => []),
   ]);
 
+  if (!users.length) {
+    return mockPeopleService.getPeopleData();
+  }
+
   return { users, tracks };
 }
