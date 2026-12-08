@@ -77,6 +77,25 @@ func main() {
 	} else {
 		fmt.Println("learning: demo data already present")
 	}
+
+	var demoSeeded bool
+	var certCode string
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var err error
+		demoSeeded, certCode, err = seedDemoOperations(ctx, tx)
+		return err
+	})
+	if err != nil {
+		log.Fatalf("demo: %v", err)
+	}
+	if demoSeeded {
+		fmt.Println("demo: sessions, attendance, assignments, quiz, grades, notifications, certificate created")
+	} else {
+		fmt.Println("demo: demo operational data already present")
+	}
+	if certCode != "" {
+		fmt.Printf("demo: certificate code %s\n", certCode)
+	}
 }
 
 func seedUsers(ctx context.Context, pool *pgxpool.Pool, hash string) (int, error) {
