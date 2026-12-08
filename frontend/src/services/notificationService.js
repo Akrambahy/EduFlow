@@ -9,6 +9,7 @@ export async function getNotifications() {
   }
 
   const response = await api.get("/notifications?limit=20");
+  if (Array.isArray(response)) return response;
   return response?.data || [];
 }
 
