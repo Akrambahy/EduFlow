@@ -5,6 +5,7 @@ const useMocks = import.meta.env.VITE_USE_MOCKS !== "false";
 
 async function getAll(path) {
   const response = await api.get(path);
+  if (Array.isArray(response)) return response;
   return response?.data || [];
 }
 
@@ -17,10 +18,6 @@ export async function getPeopleData() {
     getAll("/users?limit=100").catch(() => []),
     getAll("/tracks?limit=100").catch(() => []),
   ]);
-
-  if (!users.length) {
-    return mockPeopleService.getPeopleData();
-  }
 
   return { users, tracks };
 }

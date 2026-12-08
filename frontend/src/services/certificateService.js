@@ -9,6 +9,7 @@ export async function getCertificates() {
   }
 
   const response = await api.get("/certificates?limit=100");
+  if (Array.isArray(response)) return response;
   return response?.data || [];
 }
 
