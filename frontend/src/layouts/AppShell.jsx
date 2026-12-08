@@ -27,7 +27,11 @@ import {
 import { useAuth } from "../hooks/useAuth.jsx";
 import { getAssignmentData } from "../services/assignmentService.js";
 import { getCourseCatalog } from "../services/courseService.js";
-import { getNotifications } from "../services/notificationService.js";
+import {
+  getNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "../services/notificationService.js";
 import { getSessions } from "../services/sessionService.js";
 import { PRODUCT_NAME, ROLE_LABELS, ROLES } from "../utils/constants.js";
 import {
@@ -512,11 +516,18 @@ export default function AppShell() {
                   status={notificationLoad.status}
                   error={notificationLoad.error}
                   onRetry={retryNotifications}
-                  onMarkAllRead={() =>
+                  onMarkRead={(id) => {
+                    setNotifications((prev) =>
+                      prev.map((item) => (item.id === id ? { ...item, read: true } : item)),
+                    );
+                    void markNotificationRead(id).catch(() => {});
+                  }}
+                  onMarkAllRead={() => {
                     setNotifications((prev) =>
                       prev.map((item) => ({ ...item, read: true })),
-                    )
-                  }
+                    );
+                    void markAllNotificationsRead().catch(() => {});
+                  }}
                   onClose={() => setNoticeOpen(false)}
                 />
               )}

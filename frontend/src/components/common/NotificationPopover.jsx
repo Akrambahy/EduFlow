@@ -7,6 +7,7 @@ export default function NotificationPopover({
   error,
   onRetry,
   onMarkAllRead,
+  onMarkRead,
   onClose,
 }) {
   const navigate = useNavigate();
@@ -54,6 +55,7 @@ export default function NotificationPopover({
               className={`notification-item ${!item.read ? "notification-unread" : ""}`}
               key={item.id}
               onClick={() => {
+                onMarkRead?.(item.id);
                 onClose();
                 if (item.link) {
                   navigate(item.link.includes("/assignments") ? "/assignments" : item.link);
