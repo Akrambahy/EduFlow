@@ -23,3 +23,7 @@ export async function getCourseDetail(courseId, studentId) {
     ),
   };
 }
+
+export async function updateLessonProgress() {
+  return null;
+}

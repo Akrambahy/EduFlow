@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.jsx";
-import { getCourseDetail } from "../services/courseService.js";
+import { getCourseDetail, updateLessonProgress } from "../services/courseService.js";
 import {
   CourseGlyph,
   EmptyState,
@@ -143,23 +143,31 @@ export default function CourseDetailPage() {
 
   const activeLesson = lessons.find((l) => l.id === activeLessonId);
 
-  function handleMarkComplete(lessonId) {
+  async function handleMarkComplete(lessonId) {
     const idx = lessons.findIndex((l) => l.id === lessonId);
     const nextLesson = lessons[idx + 1];
-    setModules((prev) =>
-      prev.map((mod) => ({
-        ...mod,
-        lessons: mod.lessons.map((l) => {
-          if (l.id === lessonId) return { ...l, status: "completed" };
-          if (nextLesson && l.id === nextLesson.id && l.status === "locked") {
-            return { ...l, status: "in_progress" };
-          }
-          return l;
-        }),
-      })),
-    );
-    if (nextLesson) {
-      setActiveLessonId(nextLesson.id);
+    try {
+      const updated = await updateLessonProgress(lessonId, "completed");
+      if (updated && typeof updated.progress === "number") {
+        setEnrollment((prev) => ({ ...(prev || {}), ...updated }));
+      }
+      setModules((prev) =>
+        prev.map((mod) => ({
+          ...mod,
+          lessons: mod.lessons.map((l) => {
+            if (l.id === lessonId) return { ...l, status: "completed" };
+            if (nextLesson && l.id === nextLesson.id && l.status === "locked") {
+              return { ...l, status: "in_progress" };
+            }
+            return l;
+          }),
+        })),
+      );
+      if (nextLesson) {
+        setActiveLessonId(nextLesson.id);
+      }
+    } catch {
+      // Keep UI stable on failure; user can retry.
     }
   }
 
