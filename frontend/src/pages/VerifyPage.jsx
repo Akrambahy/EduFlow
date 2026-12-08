@@ -6,7 +6,7 @@ import {
   CircleHelp,
   ShieldCheck,
 } from "lucide-react";
-import { getCertificates } from "../services/certificateService.js";
+import { verifyCertificate } from "../services/certificateService.js";
 import { PRODUCT_NAME } from "../utils/constants.js";
 import { BrandMark } from "../components/common/index.js";
 
@@ -19,12 +19,18 @@ export default function VerifyPage() {
   useEffect(() => {
     let cancelled = false;
 
-    getCertificates()
-      .then((certificates) => {
-        if (!cancelled) setLoadResult({ key: requestKey, certificates });
+    verifyCertificate(code)
+      .then((certificate) => {
+        if (!cancelled) setLoadResult({ key: requestKey, certificate });
       })
       .catch((err) => {
-        if (!cancelled) setLoadResult({ key: requestKey, error: err.message });
+        if (!cancelled) {
+          if (err?.status === 404) {
+            setLoadResult({ key: requestKey, certificate: null });
+            return;
+          }
+          setLoadResult({ key: requestKey, error: err.message });
+        }
       });
 
     return () => {
@@ -34,12 +40,7 @@ export default function VerifyPage() {
 
   const loading = loadResult.key !== requestKey;
   const error = loading ? "" : loadResult.error;
-  const item = loading || error
-    ? null
-    : (loadResult.certificates || []).find(
-        (certificate) =>
-          certificate.verificationCode.toLowerCase() === code.toLowerCase(),
-      );
+  const item = loading || error ? null : loadResult.certificate || null;
   return (
     <main className="verify-screen">
       <NavLink to="/" className="verify-brand">
@@ -85,7 +86,7 @@ export default function VerifyPage() {
               <span>
                 Status
                 <strong className="verified-status">
-                  <CheckCircle2 size={15} /> Active
+                  <CheckCircle2 size={15} /> {item.status === "revoked" ? "Revoked" : "Active"}
                 </strong>
               </span>
             </div>
