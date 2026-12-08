@@ -219,6 +219,7 @@ export default function AssignmentsPage() {
         ))}
       </div>
 
+      {quiz ? (
       <section className="quiz-feature">
         <div className="quiz-feature-mark">
           <ClipboardCheck size={20} />
@@ -242,6 +243,7 @@ export default function AssignmentsPage() {
           Start quick check <ArrowRight size={15} />
         </button>
       </section>
+      ) : null}
 
       {selectedAssignment && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">

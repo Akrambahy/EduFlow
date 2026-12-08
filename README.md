@@ -109,6 +109,7 @@ This starts PostgreSQL, applies migrations, and serves the API on `:8080`. Witho
 - Set `VITE_API_BASE_URL=/api/v1`. The Vite proxy already forwards `/api` to `localhost:8080`.
 - Login is `POST /auth/login` and returns `{token, user}`. Store the token as `eduflow_token` and send it as `Authorization: Bearer <token>`.
 - Responses have no envelope. Errors look like `{message, code, details?}`. Lists return arrays, with the total in the `X-Total-Count` header.
+- For a real local demo, run backend + frontend with `VITE_USE_MOCKS=false` and `VITE_USE_DEMO=false` (see `DEMO.md`). `scripts/smoke.sh` does a quick API/login smoke check.
 
 ## Documentation
 

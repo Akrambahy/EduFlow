@@ -63,7 +63,8 @@ export default function PerformancePage() {
 
 function PerformanceContent({ data }) {
   const { record, attendanceSummary } = data;
-  const rows = record.courses;
+  const rows = record?.courses || [];
+  const attendanceRate = attendanceSummary?.rate ?? 0;
 
   return (
     <>
@@ -132,7 +133,7 @@ function PerformanceContent({ data }) {
           <SectionHeading title="Showing up matters" />
           <div className="attendance-ring">
             <div>
-              <strong>{attendanceSummary.rate}%</strong>
+              <strong>{attendanceRate}%</strong>
               <small>attendance</small>
             </div>
           </div>
