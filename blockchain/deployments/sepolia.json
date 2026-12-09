@@ -1,0 +1,9 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "contractAddress": "",
+  "deploymentTxHash": "",
+  "deployerAddress": "",
+  "etherscanContractUrl": "",
+  "note": "Pending deployment. Fill after broadcasting and verification."
+}
