@@ -1,0 +1,14 @@
+{
+    "certificateCode":  "EF-2026-A2B3C4D5",
+    "issuedAtIso":  "2026-12-07T16:54:42.837382+02:00",
+    "contractAddress":  "0xCA8f44c292b06Bd44EDFD841f286dB06aBe728c3",
+    "issuedAtUnix":  1796655282,
+    "studentId":  "ca8adb64-b7a7-4912-8e85-0c5b32b94c47",
+    "courseId":  "6ef4e627-7d34-4d00-8b28-aa308c67a3e4",
+    "note":  "Values used to compute/anchor the demo certificate commitment. Not secrets; allows manual verification.",
+    "salt":  "0xf57c61f308b580920c21242daf7b60ad0dcf7f8ee751df742ff3c72b6d6238ec",
+    "chainId":  11155111,
+    "network":  "sepolia",
+    "commitment":  "0x4ceea4cd0c6f3422bf1211e7e5180a32e65ac1c55b3044efa29cfa5886e3205f",
+    "issueTxHash":  "0x3c7df40f1aa628f0c5c80751baad4b53c43d312ec7afb6247978fc4e2690e57b"
+}

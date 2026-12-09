@@ -1,9 +1,12 @@
 {
-  "network": "sepolia",
-  "chainId": 11155111,
-  "contractAddress": "",
-  "deploymentTxHash": "",
-  "deployerAddress": "",
-  "etherscanContractUrl": "",
-  "note": "Pending deployment. Fill after broadcasting and verification."
+    "verifiedAt":  "2026-12-09",
+    "deploymentTxHash":  "0x88ad0b7d2a1b66798f40e5df6dc6ef0ebcd05f35cbe44168761df7862ab06f3d",
+    "verified":  true,
+    "contractAddress":  "0xCA8f44c292b06Bd44EDFD841f286dB06aBe728c3",
+    "etherscanTxUrl":  "https://sepolia.etherscan.io/tx/0x88ad0b7d2a1b66798f40e5df6dc6ef0ebcd05f35cbe44168761df7862ab06f3d",
+    "etherscanContractUrl":  "https://sepolia.etherscan.io/address/0xca8f44c292b06bd44edfd841f286db06abe728c3",
+    "note":  "Deployed and verified on Etherscan (Sourcify also submitted).",
+    "chainId":  11155111,
+    "network":  "sepolia",
+    "deployerAddress":  "0xeAcE4A5a0080d60aeCE321949D158bE53D450Bc1"
 }
