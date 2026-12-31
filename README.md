@@ -11,6 +11,14 @@ EduFlow is a learning management system built for the DEPI Go track. It has a Go
 | Blockchain (Foundry, Sepolia registry) | `blockchain/` / `blockchain/README.md` |
 | Deployment notes | `docs/deployment.md` |
 
+## Demo Video
+
+[![EduFlow demo video thumbnail](docs/media/demo-thumbnail.png)](https://drive.google.com/file/d/14DufyOPG-3JmisTHHD40ZoXb9DuFxXtx/view?usp=sharing)
+
+[Watch the EduFlow demo video on Google Drive (3:17)](https://drive.google.com/file/d/14DufyOPG-3JmisTHHD40ZoXb9DuFxXtx/view?usp=sharing)
+
+A captioned walkthrough of the real app: public certificate verification, the student, instructor, admin, mentor and tracker views, the Go backend modules and test suite, and the Sepolia certificate registry.
+
 ## Quick start (Windows, no Docker)
 
 Prerequisites: Go, PostgreSQL 16, Node/npm. This repo is usually run on Windows with a portable Postgres install.
